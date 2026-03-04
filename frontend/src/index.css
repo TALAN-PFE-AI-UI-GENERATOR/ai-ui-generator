@@ -1,0 +1,25 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Syne',sans-serif;background:#070b14;color:#f1f5f9;height:100vh;overflow:hidden}
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,.12);border-radius:4px}
+.mono{font-family:'JetBrains Mono',monospace}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes blink{50%{opacity:0}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.spin{animation:spin 2s linear infinite}
+.blink{animation:blink 1s step-end infinite}
+.fade-up{animation:fadeUp .22s ease}
+.file-row:hover{background:rgba(255,255,255,.05)}
+.file-row:hover .del-btn{opacity:1!important}
+.tab-inactive{color:rgba(255,255,255,.35);border-bottom:2px solid transparent}
+.tab-inactive:hover{color:rgba(255,255,255,.65)}
+.fw-btn.selected{background:rgba(110,231,183,.12);border-color:#6ee7b7;color:#6ee7b7}
+.fw-btn:hover{background:rgba(255,255,255,.07)}
+.select-zone:hover{border:2px solid rgba(110,231,183,.5);background:rgba(110,231,183,.06)}
+.select-zone.picked{border:2px solid #6ee7b7;background:rgba(110,231,183,.12)}
+input:focus{outline:none}
+.progress-bar{transition:width .2s}

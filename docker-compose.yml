@@ -1,0 +1,137 @@
+name: ai-ui-generator
+
+services:
+  mongo:
+    image: mongo:7
+    container_name: ai-ui-mongo
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_DATABASE: ai_ui_generator
+    volumes:
+      - mongo_data:/data/db
+
+  mongo-express:
+    image: mongo-express:1.0.2-20
+    container_name: ai-ui-mongo-express
+    depends_on:
+      - mongo
+    ports:
+      - "8082:8081"
+    environment:
+      ME_CONFIG_MONGODB_URL: mongodb://mongo:27017/
+      ME_CONFIG_BASICAUTH: "false"
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:25.0.6
+    container_name: ai-ui-keycloak
+    command: ["start-dev", "--import-realm"]
+    ports:
+      - "8083:8080"
+    environment:
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      KC_HTTP_ENABLED: "true"
+      KC_HEALTH_ENABLED: "true"
+      KC_HOSTNAME_STRICT: "false"
+      KC_HOSTNAME_STRICT_HTTPS: "false"
+      KC_HOSTNAME_URL: http://localhost:8083
+    volumes:
+      - ./keycloak/realm-ai-ui.json:/opt/keycloak/data/import/realm-ai-ui.json:ro
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "bash -lc 'exec 3<>/dev/tcp/localhost/9000; echo -e \"GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n\" >&3; head -n 1 <&3 | grep -q \"200\"'",
+        ]
+      interval: 5s
+      timeout: 2s
+      retries: 30
+
+  minio:
+    image: minio/minio:latest
+    container_name: ai-ui-minio
+    command: server /data --console-address ":9001"
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+    volumes:
+      - minio_data:/data
+
+  minio-init:
+    image: minio/mc:latest
+    container_name: ai-ui-minio-init
+    depends_on:
+      - minio
+    entrypoint: ["/bin/sh", "-lc"]
+    command: >
+      "
+      until mc alias set local http://minio:9000 ${MINIO_ROOT_USER:-minioadmin} ${MINIO_ROOT_PASSWORD:-minioadmin}; do
+        echo 'waiting for minio...';
+        sleep 2;
+      done;
+      mc mb -p local/${MINIO_BUCKET:-ai-ui-files} || true;
+      mc anonymous set none local/${MINIO_BUCKET:-ai-ui-files} || true;
+      echo 'minio bucket ready';
+      "
+
+  fastapi-ai:
+    build:
+      context: ./fastapi-ai
+      dockerfile: Dockerfile
+    container_name: ai-ui-fastapi
+    ports:
+      - "8000:8000"
+    environment:
+      FASTAPI_HOST: 0.0.0.0
+      FASTAPI_PORT: 8000
+
+  spring-bff:
+    build:
+      context: ./spring-bff
+      dockerfile: Dockerfile
+    container_name: ai-ui-spring-bff
+    depends_on:
+      mongo:
+        condition: service_started
+      minio-init:
+        condition: service_started
+      fastapi-ai:
+        condition: service_started
+      keycloak:
+        condition: service_healthy
+    ports:
+      - "8081:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_DATA_MONGODB_URI: mongodb://mongo:27017/ai_ui_generator
+      FASTAPI_BASE_URL: http://fastapi-ai:8000
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-minioadmin}
+      MINIO_BUCKET: ${MINIO_BUCKET:-ai-ui-files}
+      CORS_ALLOWED_ORIGINS: http://localhost:5173
+      OAUTH_ISSUER: http://localhost:8083/realms/ai-ui
+      OAUTH_JWKS_URI: http://keycloak:8080/realms/ai-ui/protocol/openid-connect/certs
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: ai-ui-frontend
+    depends_on:
+      - spring-bff
+    ports:
+      - "5173:5173"
+    environment:
+      VITE_BFF_BASE_URL: http://localhost:8081
+      VITE_OIDC_AUTHORITY: http://localhost:8083/realms/ai-ui
+      VITE_OIDC_CLIENT_ID: ai-ui-frontend
+      VITE_OIDC_REDIRECT_URI: http://localhost:5173/auth/callback
+
+volumes:
+  mongo_data:
+  minio_data:
