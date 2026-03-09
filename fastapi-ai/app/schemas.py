@@ -35,6 +35,7 @@ class AiReport(BaseModel):
     issues: list[dict[str, Any]] = Field(default_factory=list)
     sources_used: list[str] = Field(default_factory=list)
     llm_provider: str = "mock"
+    pipeline: list[str] = Field(default_factory=list)
     durations: dict[str, Any] = Field(default_factory=dict)
     retries_count: int = 0
 

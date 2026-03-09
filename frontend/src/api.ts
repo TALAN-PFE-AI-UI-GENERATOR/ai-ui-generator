@@ -63,11 +63,27 @@ export async function createGeneration(prompt: string, files: File[], accessToke
     form.append('files', f)
   }
 
-  const res = await fetch(`${BFF_BASE_URL}/api/generations`, {
-    method: 'POST',
-    body: form,
-    headers: authHeaders(accessToken),
-  })
+  // Avoid UI getting stuck forever if the request never returns (large PDFs, slow extraction/LLM, etc.).
+  const controller = new AbortController()
+  const timeoutMs = Number(import.meta.env.VITE_GENERATION_TIMEOUT_MS || 240000) // 4 minutes
+  const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs)
+
+  let res: Response
+  try {
+    res = await fetch(`${BFF_BASE_URL}/api/generations`, {
+      method: 'POST',
+      body: form,
+      headers: authHeaders(accessToken),
+      signal: controller.signal,
+    })
+  } catch (e: any) {
+    if (e?.name === 'AbortError') {
+      throw new Error(`Request timed out after ${Math.round(timeoutMs / 1000)}s`)
+    }
+    throw e
+  } finally {
+    window.clearTimeout(timeoutId)
+  }
 
   const data: unknown = await readJsonOrNull(res)
 

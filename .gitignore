@@ -38,3 +38,9 @@ Desktop.ini
 # --- Editors ---
 .vscode/
 
+# --- Runtime artifacts ---
+projects/
+tmp-*
+
+# --- Build caches ---
+tsconfig.tsbuildinfo

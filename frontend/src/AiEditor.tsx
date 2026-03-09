@@ -334,7 +334,10 @@ export function AiEditor({ accessToken }: { accessToken?: string }) {
       setTree(codeFiles.tree)
 
       const prefer = ['index.html', 'styles.css', 'src/App.tsx', 'src/App.jsx']
-      const next = prefer.find((id) => codeFiles.byId.has(id)) ?? Array.from(codeFiles.byId.keys())[0]
+      const allKeys = Array.from(codeFiles.byId.keys())
+      // Prefer first HTML file for preview
+      const firstHtml = allKeys.find((k) => k.endsWith('.html'))
+      const next = firstHtml ?? prefer.find((id) => codeFiles.byId.has(id)) ?? allKeys[0]
       if (next && !codeFiles.byId.has(activeFileId)) {
         setActiveFileId(next)
         setCenterTab('code')
@@ -347,15 +350,89 @@ export function AiEditor({ accessToken }: { accessToken?: string }) {
   }, [codeFiles, defaultTree, activeFileId])
 
   const previewSrcDoc = useMemo(() => {
-    const html = effectiveFileContents.get('index.html')?.content
-    if (!html) return null
-    const css = effectiveFileContents.get('styles.css')?.content
-    if (!css) return html
+    // Multi-file support: preview the active HTML file (or index.html), inlining all CSS.
+    const activeContent = effectiveFileContents.get(activeFileId)
+    const activeIsHtml = activeFileId.endsWith('.html') && activeContent
+    const htmlFile = activeIsHtml
+      ? activeContent
+      : effectiveFileContents.get('index.html')
 
-    const styleTag = `\n<style>\n${css}\n</style>\n`
-    if (html.includes('</head>')) return html.replace('</head>', styleTag + '</head>')
-    return styleTag + html
+    const html = htmlFile?.content
+    if (!html) return null
+
+    // Collect all CSS files and inline them
+    const cssBlocks: string[] = []
+    for (const [path, file] of effectiveFileContents.entries()) {
+      if (path.endsWith('.css') && file.content) {
+        cssBlocks.push(file.content)
+      }
+    }
+    // Collect all JS files and inline them
+    const jsBlocks: string[] = []
+    for (const [path, file] of effectiveFileContents.entries()) {
+      if (path.endsWith('.js') && file.content) {
+        jsBlocks.push(file.content)
+      }
+    }
+
+    let result = html
+    if (cssBlocks.length > 0) {
+      const styleTag = `\n<style>\n${cssBlocks.join('\n')}\n</style>\n`
+      if (result.includes('</head>')) {
+        result = result.replace('</head>', styleTag + '</head>')
+      } else {
+        result = styleTag + result
+      }
+    }
+    if (jsBlocks.length > 0) {
+      const scriptTag = `\n<script>\n${jsBlocks.join('\n')}\n</script>\n`
+      if (result.includes('</body>')) {
+        result = result.replace('</body>', scriptTag + '</body>')
+      } else {
+        result = result + scriptTag
+      }
+    }
+    // Inject a navigation interceptor so clicking links to other .html files
+    // posts a message to the parent to switch pages instead of navigating away.
+    const navScript = `<script>
+document.addEventListener('click', function(e) {
+  var a = e.target.closest('a[href]');
+  if (!a) return;
+  var href = a.getAttribute('href');
+  if (href && href.endsWith('.html') && !href.startsWith('http')) {
+    e.preventDefault();
+    window.parent.postMessage({ type: 'navigate', path: href }, '*');
+  }
+});
+</script>`
+    if (result.includes('</body>')) {
+      result = result.replace('</body>', navScript + '</body>')
+    } else {
+      result = result + navScript
+    }
+    return result
+  }, [effectiveFileContents, activeFileId])
+
+  // Listen for navigation messages from the preview iframe
+  useEffect(() => {
+    const handleMessage = (e: MessageEvent) => {
+      if (e.data?.type === 'navigate' && typeof e.data.path === 'string') {
+        const target = e.data.path.replace(/^\.\//, '')
+        if (effectiveFileContents.has(target)) {
+          setActiveFileId(target)
+          setCenterTab('preview')
+        }
+      }
+    }
+    window.addEventListener('message', handleMessage)
+    return () => window.removeEventListener('message', handleMessage)
   }, [effectiveFileContents])
+
+  const previewKey = useMemo(() => {
+    if (!previewSrcDoc) return 'no-preview'
+    const gen = apiResult?.generationId ?? 'no-gen'
+    return `${gen}:${previewSrcDoc.length}`
+  }, [apiResult?.generationId, previewSrcDoc])
 
   const returnedFilePaths = useMemo(() => {
     const files = apiResult?.codeBundle?.files
@@ -485,26 +562,33 @@ export function AiEditor({ accessToken }: { accessToken?: string }) {
     setIsBuilding(true)
     setBuildError(null)
     setBuildPct(0)
-    setBuildMsg('Scaffolding project…')
+    setBuildMsg('Extracting documents…')
 
-    // Fake progress, but we do a real API call in parallel.
+    // Time-based progress estimation.  Never reaches 100% until the API responds.
+    // Tuned for two-model pipeline: ~30s planning + ~2-5min per-file code generation.
+    const startTime = Date.now()
     let stopped = false
     const tick = () => {
-      setBuildPct((p) => {
-        if (stopped) return p
-        const next = Math.min(100, p + Math.random() * 13)
-        if (next < 30) setBuildMsg('Scaffolding project…')
-        else if (next < 60) setBuildMsg('Installing dependencies…')
-        else if (next < 85) setBuildMsg('Applying your design…')
-        else setBuildMsg('Starting dev server…')
-        return next
-      })
+      if (stopped) return
+      const elapsedS = (Date.now() - startTime) / 1000
+      // Slower asymptotic curve for longer pipeline (~5-10 min total)
+      const pct = Math.min(95, 95 * (1 - Math.exp(-elapsedS / 300)))
+      setBuildPct(pct)
+
+      if (elapsedS < 15) setBuildMsg('Extracting documents…')
+      else if (elapsedS < 45) setBuildMsg('AI planner (3B) is analyzing requirements…')
+      else if (elapsedS < 90) setBuildMsg('Planner creating file list…')
+      else if (elapsedS < 150) setBuildMsg('AI coder (7B) generating HTML pages…')
+      else if (elapsedS < 250) setBuildMsg('Coder generating stylesheets…')
+      else if (elapsedS < 400) setBuildMsg('Generating remaining files…')
+      else if (elapsedS < 600) setBuildMsg('Still working — large projects take a few minutes…')
+      else setBuildMsg('Almost done…')
     }
 
-    const interval = window.setInterval(tick, 160)
+    const interval = window.setInterval(tick, 800)
 
     try {
-      const autoPrompt = `Project name: ${projectName}\nFramework: ${selectedFw ?? 'React'}\nGoal: ${buildingWhat}\nAuth: ${authNeed}\nStyling: ${stylingApproach}`
+      const autoPrompt = `Project name: ${projectName}\nFramework: ${selectedFw ?? 'HTML/CSS'}\nGoal: ${buildingWhat}\nAuth: ${authNeed}\nStyling: ${stylingApproach}`
       const prompt = customPrompt.trim() || autoPrompt
       setSentPrompt(prompt)
       const result = (await createGeneration(prompt, droppedFiles, accessToken)) as GenerationApiResponse
@@ -641,7 +725,11 @@ export function AiEditor({ accessToken }: { accessToken?: string }) {
                   type="file"
                   className="hidden"
                   multiple
-                  onChange={(e) => onDropFiles(Array.from(e.target.files || []))}
+                  onChange={(e) => {
+                    onDropFiles(Array.from(e.target.files || []))
+                    // Allow selecting the same file again (browser otherwise won't fire onChange).
+                    e.currentTarget.value = ''
+                  }}
                 />
 
                 <div id="dropped-list" className="mb-4">
@@ -1139,8 +1227,9 @@ export function AiEditor({ accessToken }: { accessToken?: string }) {
                   >
                     {previewSrcDoc ? (
                       <iframe
+                        key={previewKey}
                         title="preview"
-                        sandbox=""
+                        sandbox="allow-same-origin allow-scripts"
                         style={{ width: '100%', height: '100%', border: 'none', background: '#fff' }}
                         srcDoc={previewSrcDoc}
                       />
@@ -1172,7 +1261,10 @@ export function AiEditor({ accessToken }: { accessToken?: string }) {
                   </div>
 
                   {selectMode ? (
-                    <div className="absolute inset-0" style={{ zIndex: 5 }}>
+                    <div
+                      className="absolute inset-0"
+                      style={{ zIndex: 5, pointerEvents: previewSrcDoc ? 'none' : 'auto' }}
+                    >
                       {[
                         { el: 'Navbar', top: 0, height: 46 },
                         { el: 'Hero Heading', top: 110, height: 44 },
@@ -1192,6 +1284,43 @@ export function AiEditor({ accessToken }: { accessToken?: string }) {
 
                 {apiResult ? (
                   <div className="p-4">
+                    {(() => {
+                      const r: any = (apiResult as any)?.aiReport
+                      const ui: any = (apiResult as any)?.uiSpec
+                      const provider = (r && (r.llm_provider ?? r.llmProvider)) || '(unknown)'
+                      const issuesCount = Array.isArray(r?.issues) ? r.issues.length : 0
+                      const pipeline = Array.isArray(r?.pipeline) ? r.pipeline.join(' → ') : ''
+                      const reqsRaw = ui?.meta?.requirements
+                      const requirements = Array.isArray(reqsRaw)
+                        ? (reqsRaw as any[])
+                            .filter((x) => typeof x === 'string' && x.trim())
+                            .map((s) => String(s).trim())
+                        : []
+                      const reqPreview = requirements.slice(0, 3).join(' · ')
+                      return (
+                        <>
+                          <div className="mono text-xs" style={{ color: 'rgba(255,255,255,.35)' }}>
+                            llm_provider: <span style={{ color: '#6ee7b7' }}>{String(provider)}</span>
+                            {' · '}
+                            issues: <span style={{ color: issuesCount ? 'rgba(248,113,113,.9)' : 'rgba(255,255,255,.55)' }}>{issuesCount}</span>
+                          </div>
+                          {pipeline ? (
+                            <div className="mono text-[10px] mt-1" style={{ color: 'rgba(255,255,255,.35)' }}>
+                              pipeline: <span style={{ color: 'rgba(255,255,255,.55)' }}>{pipeline}</span>
+                            </div>
+                          ) : null}
+                          {requirements.length ? (
+                            <div className="mono text-[10px] mt-1" style={{ color: 'rgba(255,255,255,.35)' }}>
+                              requirements:{' '}
+                              <span style={{ color: 'rgba(255,255,255,.55)' }}>
+                                {reqPreview}
+                                {requirements.length > 3 ? ` (+${requirements.length - 3} more)` : ''}
+                              </span>
+                            </div>
+                          ) : null}
+                        </>
+                      )
+                    })()}
                     <div className="mono text-xs" style={{ color: 'rgba(255,255,255,.35)' }}>
                       generationId: <span style={{ color: '#6ee7b7' }}>{apiResult.generationId ?? '(unknown)'}</span>
                     </div>

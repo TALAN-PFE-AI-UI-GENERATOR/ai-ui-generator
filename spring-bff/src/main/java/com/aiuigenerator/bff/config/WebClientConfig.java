@@ -14,8 +14,10 @@ import reactor.netty.http.client.HttpClient;
 public class WebClientConfig {
 
     @Bean
-    public WebClient fastApiWebClient(@Value("${app.fastapi.base-url}") String baseUrl) {
-        HttpClient httpClient = HttpClient.create().responseTimeout(Duration.ofSeconds(60));
+    public WebClient fastApiWebClient(
+            @Value("${app.fastapi.base-url}") String baseUrl,
+            @Value("${app.fastapi.timeout-seconds:1200}") long timeoutSeconds) {
+        HttpClient httpClient = HttpClient.create().responseTimeout(Duration.ofSeconds(timeoutSeconds));
 
         return WebClient.builder()
                 .baseUrl(baseUrl)
