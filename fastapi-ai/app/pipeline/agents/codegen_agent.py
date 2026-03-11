@@ -112,6 +112,16 @@ class LlmCodegenAgent:
             "status-badge": "badge",
             "section-title": "section__title",
             "section-heading": "section__title",
+            "side-bar": "sidebar",
+            "side-nav": "sidebar",
+            "navigation-sidebar": "sidebar",
+            "top-nav": "navbar",
+            "top-bar": "navbar",
+            "header-navbar": "navbar",
+            "main-app-content": "main-view",
+            "app-content": "main-view",
+            "dashboard-view": "main-view",
+            "view-wrapper": "main-view",
         }
         for wrong, correct in fixes.items():
             # Replace in class="..." attributes only
@@ -179,7 +189,7 @@ class LlmCodegenAgent:
             f'                <a href="{p}" class="nav-link">'
             f'{p.replace(".html","").replace("index","Home").title()}</a>'
             for p in html_paths
-        ) if len(html_paths) > 1 else ""
+        ) if html_paths else ""
 
         # ── Build Google Fonts link from design tokens ──
         font_link = ""
@@ -203,9 +213,84 @@ class LlmCodegenAgent:
                 )
 
         # ── File-type specific RULES ──
+        # ── Determine Project Type & Layout ──
+        project_type = plan.get("_meta", {}).get("project_type", "generic")
+        is_app = project_type in ("dashboard", "app")
+        is_ecommerce = project_type == "ecommerce"
+        is_landing = project_type in ("landing", "portfolio", "generic")
+
+        # ── File-type specific RULES ──
         if ext in ("html", "htm"):
+            if is_app:
+                skeleton = (
+                    "<body class=\"app-layout\">\n"
+                    "  <!-- Sidebar Navigation -->\n"
+                    "  <aside class=\"sidebar\">\n"
+                    "    <div class=\"sidebar__brand\">\n"
+                    "      <a href=\"index.html\" class=\"logo\">SITE_NAME</a>\n"
+                    "    </div>\n"
+                    "    <nav class=\"sidebar__nav\">\n"
+                    f"{nav_links_html.replace('class=\"nav-link\"', 'class=\"sidebar__link\"')}\n"
+                    "    </nav>\n"
+                    "  </aside>\n\n"
+                    "  <div class=\"main-container\">\n"
+                    "    <header class=\"navbar\">\n"
+                    "      <div class=\"navbar__search\"><input type=\"text\" placeholder=\"Search...\" class=\"input-search\"></div>\n"
+                    "      <div class=\"navbar__actions\">\n"
+                    "        <button class=\"btn-icon\">🔔</button>\n"
+                    "        <div class=\"user-profile\">JD</div>\n"
+                    "        <button class=\"hamburger text-2xl\">&#9776;</button>\n"
+                    "      </div>\n"
+                    "    </header>\n\n"
+                    "    <main class=\"main-view\">\n"
+                    "      <div class=\"view-content\">\n"
+                    "         <!-- Section-based content here -->\n"
+                    "      </div>\n"
+                    "    </main>\n"
+                    "  </div>\n"
+                )
+            elif is_ecommerce:
+                skeleton = (
+                    "<body class=\"ecommerce-layout\">\n"
+                    "  <header class=\"navbar\">\n"
+                    "    <div class=\"navbar__inner content\">\n"
+                    "      <a href=\"index.html\" class=\"logo\">SHOP_NAME</a>\n"
+                    "      <nav class=\"nav-links\">\n"
+                    f"{nav_links_html}\n"
+                    "      </nav>\n"
+                    "      <div class=\"navbar__utility\">\n"
+                    "        <button class=\"btn-icon\">🔍</button>\n"
+                    "        <button class=\"btn-icon cart-trigger\">🛒 <span class=\"cart-count\">0</span></button>\n"
+                    "        <button class=\"hamburger text-2xl\">&#9776;</button>\n"
+                    "      </div>\n"
+                    "    </div>\n"
+                    "  </header>\n\n"
+                    "  <main class=\"main-view\">\n"
+                    "     <!-- Section-based product content here -->\n"
+                    "  </main>\n"
+                )
+            else:
+                skeleton = (
+                    "<body class=\"marketing-layout\">\n"
+                    "  <header class=\"navbar\">\n"
+                    "    <div class=\"navbar__inner content\">\n"
+                    "      <a href=\"index.html\" class=\"logo\">SITE_NAME</a>\n"
+                    "      <nav class=\"nav-links\">\n"
+                    f"{nav_links_html}\n"
+                    "      </nav>\n"
+                    "      <button class=\"hamburger text-2xl\">&#9776;</button>\n"
+                    "    </div>\n"
+                    "  </header>\n\n"
+                    "  <main class=\"main-view\">\n"
+                    "     <!-- Section-based content here -->\n"
+                    "  </main>\n"
+                    "  <footer class=\"footer\">\n"
+                    "     <!-- Footer content here -->\n"
+                    "  </footer>\n"
+                )
+
             type_rules = (
-                "MANDATORY STRUCTURE — use these EXACT class names:\n\n"
+                f"MANDATORY ARCHITECTURAL STRUCTURE ({project_type.upper()} Pattern):\n\n"
                 "```\n"
                 "<!doctype html>\n"
                 "<html lang=\"en\">\n"
@@ -216,161 +301,44 @@ class LlmCodegenAgent:
                 + (font_link if font_link else "")
                 + "  <link rel=\"stylesheet\" href=\"styles.css\">\n"
                 "</head>\n"
-                "<body>\n"
-                "  <header class=\"header\">\n"
-                "    <nav>\n"
-                "      <a href=\"index.html\" class=\"logo\">SITE_NAME</a>\n"
-                "      <div class=\"nav-links\">\n"
-                f"{nav_links_html}\n"
-                "      </div>\n"
-                "      <button class=\"hamburger\" aria-label=\"Menu\">&#9776;</button>\n"
-                "    </nav>\n"
-                "  </header>\n"
-                "  <main class=\"content\">\n"
-                "    <!-- PAGE CONTENT HERE using classes below -->\n"
-                "  </main>\n"
-                "  <footer class=\"footer\">\n"
-                "    <div class=\"footer__inner\">\n"
-                "      <div class=\"footer-grid\">\n"
-                "        <div class=\"footer-col\"><h4>About</h4><p>Short description</p></div>\n"
-                "        <div class=\"footer-col\"><h4>Links</h4><ul>nav links</ul></div>\n"
-                "        <div class=\"footer-col\"><h4>Contact</h4><p>info</p></div>\n"
-                "        <div class=\"footer-col\"><h4>Newsletter</h4><form>email+btn</form></div>\n"
-                "      </div>\n"
-                "      <p class=\"footer__copy\">&copy; 2025 Site Name</p>\n"
-                "    </div>\n"
-                "  </footer>\n"
+                + skeleton
                 + ("  <script src=\"script.js\" defer></script>\n" if "script.js" in all_paths else "")
                 + "</body>\n"
                 "</html>\n"
                 "```\n\n"
-                "CLASS NAMES YOU MUST USE (do NOT invent different names):\n"
-                "- Layout: header, nav-links, nav-link, hamburger, logo, content, footer, footer__inner, footer-grid, footer-col, footer__copy\n"
-                "- Hero: hero, hero__title, hero__subtitle, hero__cta\n"
-                "- Cards: card-grid, card, card__title, card__text, card__image (div not img)\n"
-                "- Badges: badge\n"
-                "- Buttons: btn, btn--primary, btn--secondary\n"
-                "- Sections: section, reveal, section__title\n"
-                "- Forms: form-group (on each label+input wrapper)\n\n"
                 "RULES:\n"
-                "- Fill in REAL content matching the spec (no Lorem Ipsum)\n"
-                "- Add class=\"reveal\" to each <section>\n"
-                "- NEVER use <img src=\"#\"> — use <div class=\"card__image\">short image description</div> where the text DESCRIBES the photo (e.g. \"modern apartment living room\", \"fresh organic salad\"). EVERY card__image MUST have UNIQUE descriptive text — NEVER leave it empty, NEVER repeat the same text.\n"
-                "- For badges/tags: <span class=\"badge\">Label</span>\n"
-                "- Hero section: <section class=\"hero reveal\"><h1 class=\"hero__title\">...</h1>"
-                "<p class=\"hero__subtitle\">...</p><a class=\"btn btn--primary hero__cta\">...</a></section>\n"
-                "- Cards: <div class=\"card-grid\"><div class=\"card\"><div class=\"card__image\">unique photo description</div>"
-                "<h3 class=\"card__title\">...</h3><p class=\"card__text\">...</p></div>...</div>\n"
-                "- Footer MUST use the 4-column footer-grid structure shown above\n"
+                "- Content must be premium, professional, and detailed (Claude/v0 style).\n"
+                "- EVERY section must have `class=\"reveal\"`.\n"
+                "- NO dummy images — use `<div class=\"card__image\">unique descriptive text</div>`.\n"
+                "- Sidebar links must have `class=\"sidebar__link\"` (if app layout).\n"
             )
         elif ext == "css":
             css_vars = DesignSystemAgent.tokens_to_css_vars(design_tokens) if design_tokens else ""
 
             type_rules = (
-                "Generate a COMPLETE, polished CSS stylesheet.\n"
+                f"Generate ELITE CSS for a {project_type.upper()} layout.\n"
                 + (f"START with this exact :root block:\n{css_vars}\n\n" if css_vars else "")
-                + "CRITICAL: Style EVERY class below. Make it look like simplified.com / Stripe / Linear quality.\n\n"
-                "RULES (implement ALL — every rule is mandatory):\n"
-                "1. Reset: *, *::before, *::after { box-sizing:border-box; margin:0; padding:0 }\n"
-                "2. html { scroll-behavior:smooth }\n"
-                "3. ::selection { background:var(--color-primary); color:#fff }\n"
-                "4. body { font-family:var(--typo-fontFamily); font-size:var(--typo-fontSizeBase); "
-                "line-height:var(--typo-lineHeight,1.6); background:var(--color-background); color:var(--color-text) }\n"
-                "5. h1,h2,h3 { font-family:var(--typo-headingFamily,inherit); font-weight:var(--typo-headingWeight,700) }\n"
-                "6. .header nav { display:flex; align-items:center; justify-content:space-between; "
-                "padding:0 24px; height:64px; position:sticky; top:0; z-index:100; "
-                "background:var(--color-surface); border-bottom:1px solid var(--color-border,rgba(255,255,255,.1)); "
-                "backdrop-filter:blur(12px) }\n"
-                "7. .logo { font-weight:800; font-size:1.35rem; text-decoration:none; color:var(--color-primary); "
-                "letter-spacing:-0.02em }\n"
-                "8. .nav-links { display:flex; gap:1.5rem; list-style:none; align-items:center }\n"
-                "9. .nav-link { text-decoration:none; color:var(--color-textMuted); font-weight:500; "
-                "transition:color .2s; position:relative } "
-                ".nav-link:hover,.nav-link.active { color:var(--color-primary) } "
-                ".nav-link::after { content:''; position:absolute; bottom:-4px; left:0; width:0; height:2px; "
-                "background:var(--color-primary); transition:width .3s } .nav-link:hover::after { width:100% }\n"
-                "10. .hamburger { display:none; background:none; border:none; color:var(--color-text); font-size:1.5rem; cursor:pointer }\n"
-                "11. .content { max-width:1100px; margin:0 auto; padding:2rem 24px }\n"
-                "12. .hero { position:relative; padding:6rem 2rem; text-align:center; "
-                "border-radius:var(--effect-borderRadiusLarge,20px); margin-bottom:3rem; overflow:hidden; "
-                "background:var(--color-gradient,linear-gradient(135deg,var(--color-primary),var(--color-background))); color:#fff }\n"
-                "13. .hero::before { content:''; position:absolute; top:-50%; left:-50%; width:200%; height:200%; "
-                "background:radial-gradient(circle at 30% 50%,rgba(255,255,255,.08) 0%,transparent 50%); pointer-events:none }\n"
-                "14. .hero__title { font-size:clamp(2.25rem,5vw,3.75rem); font-weight:800; "
-                "font-family:var(--typo-headingFamily,inherit); margin-bottom:.75rem; color:#fff; "
-                "letter-spacing:-0.03em; line-height:1.1 }\n"
-                "15. .hero__subtitle { font-size:1.2rem; max-width:600px; margin:.75rem auto 0; color:rgba(255,255,255,.8); "
-                "line-height:1.6 }\n"
-                "16. .hero__cta { display:inline-block; margin-top:2rem }\n"
-                "17. .section { padding:4rem 0 }\n"
-                "18. .section:nth-child(even) { background:var(--color-surface); border-radius:var(--effect-borderRadiusLarge,20px); "
-                "padding:4rem 2rem; margin:2rem 0 }\n"
-                "19. .section__title { font-size:var(--typo-h2Size,1.875rem); font-weight:700; margin-bottom:.5rem; "
-                "color:var(--color-text); letter-spacing:-0.02em } "
-                ".section__title+p { color:var(--color-textMuted); margin-bottom:2rem; max-width:600px }\n"
-                "20. .card-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:1.5rem }\n"
-                "21. .card { background:var(--color-surface); border:1px solid var(--color-border,rgba(255,255,255,.1)); "
-                "border-radius:var(--effect-borderRadius,12px); padding:1.5rem; overflow:hidden; "
-                "transition:transform .3s ease,box-shadow .3s ease,border-color .3s ease } "
-                ".card:hover { transform:translateY(-6px); box-shadow:0 20px 40px rgba(0,0,0,.2); "
-                "border-color:var(--color-primary) }\n"
-                "22. .card__image { width:100%; aspect-ratio:16/9; border-radius:var(--effect-borderRadiusSmall,8px); "
-                "margin-bottom:1rem; background:linear-gradient(135deg,var(--color-surface),var(--color-surfaceHover,#334155)); "
-                "display:flex; align-items:center; justify-content:center; color:var(--color-textMuted); font-size:.85rem }\n"
-                "23. .card__title { font-size:1.25rem; font-weight:600; margin-bottom:.5rem; color:var(--color-text) }\n"
-                "24. .card__text { color:var(--color-textMuted); line-height:1.6; font-size:.95rem }\n"
-                "25. .badge { display:inline-block; padding:.25rem .75rem; border-radius:9999px; font-size:.75rem; "
-                "font-weight:600; background:var(--color-primary); color:#fff; letter-spacing:.02em; text-transform:uppercase }\n"
-                "26. .btn { display:inline-flex; align-items:center; gap:.5rem; padding:.75rem 1.75rem; "
-                "border-radius:9999px; font-weight:600; font-size:.95rem; border:none; cursor:pointer; "
-                "text-decoration:none; transition:all .25s ease }\n"
-                "27. .btn--primary { background:var(--color-primary); color:#fff; "
-                "box-shadow:0 4px 15px rgba(var(--color-primary),.3),0 0 0 0 var(--color-primary) } "
-                ".btn--primary:hover { transform:translateY(-2px); box-shadow:0 8px 25px rgba(var(--color-primary),.4); "
-                "filter:brightness(1.1) }\n"
-                "28. .btn--secondary { background:transparent; color:var(--color-text); "
-                "border:1px solid var(--color-border,rgba(255,255,255,.2)) } "
-                ".btn--secondary:hover { border-color:var(--color-primary); color:var(--color-primary) }\n"
-                "29. .form-group { margin-bottom:1.25rem } .form-group label { display:block; margin-bottom:.375rem; font-weight:500 }\n"
-                "    .form-group input,.form-group textarea,.form-group select { width:100%; padding:.75rem 1rem; "
-                "background:var(--color-surface); color:var(--color-text); "
-                "border:1px solid var(--color-border,rgba(255,255,255,.15)); border-radius:8px; font-size:1rem; "
-                "transition:border .2s,box-shadow .2s } "
-                ".form-group input:focus,.form-group textarea:focus,.form-group select:focus { "
-                "outline:none; border-color:var(--color-primary); box-shadow:0 0 0 3px rgba(var(--color-primary),.15) }\n"
-                "30. .footer { background:var(--color-surface); border-top:1px solid var(--color-border,rgba(255,255,255,.1)); "
-                "padding:3rem 24px 1.5rem; margin-top:4rem }\n"
-                "31. .footer__inner { max-width:1100px; margin:0 auto } "
-                ".footer-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:2rem; "
-                "margin-bottom:2rem } "
-                ".footer-col h4 { font-size:1rem; font-weight:600; margin-bottom:1rem; color:var(--color-text) } "
-                ".footer-col p,.footer-col li,.footer-col a { font-size:.9rem; color:var(--color-textMuted); "
-                "line-height:1.8; transition:color .2s } .footer-col a:hover { color:var(--color-primary) }\n"
-                "32. .footer__copy { text-align:center; padding-top:1.5rem; border-top:1px solid var(--color-border,rgba(255,255,255,.06)); "
-                "font-size:.85rem; color:var(--color-textMuted) }\n"
-                "33. ul { list-style:none } a { color:inherit; text-decoration:none }\n"
-                "34. img { max-width:100%; display:block }\n"
-                "35. .reveal { transition:opacity .6s ease,transform .6s ease }\n"
-                "    body.js-ready .reveal { opacity:0; transform:translateY(30px) }\n"
-                "    body.js-ready .reveal.revealed { opacity:1; transform:translateY(0) }\n"
-                "36. @media(max-width:768px) { .hamburger{display:block;color:var(--color-text)} "
-                ".nav-links{display:none;position:absolute;top:64px;left:0;right:0;"
-                "flex-direction:column;padding:1rem;background:var(--color-surface);border-bottom:1px solid var(--color-border)} "
-                ".nav-links.open{display:flex} .card-grid{grid-template-columns:1fr} .hero{padding:3rem 1.5rem} "
-                ".footer-grid{grid-template-columns:1fr 1fr} }\n"
-                "37. @media(max-width:480px) { .footer-grid{grid-template-columns:1fr} }\n"
+                + "IMPLEMENT THESE LAYOUTS:\n"
+                + ("1. .app-layout { display:flex; min-height:100vh; background:var(--color-background) }\n" if is_app else "1. .marketing-layout, .ecommerce-layout { min-height:100vh; background:var(--color-background) }\n")
+                + ("2. .sidebar { width:var(--layout-sidebarWidth, 260px); height:100vh; position:sticky; top:0; background:var(--color-surface); border-right:1px solid var(--color-border) }\n" if is_app else "2. .navbar { height:var(--layout-navbarHeight, 72px); position:sticky; top:0; z-index:100; background:rgba(var(--color-background-rgb),0.8); backdrop-filter:blur(10px); border-bottom:1px solid var(--color-border) }\n")
+                + ("3. .navbar__inner { display:flex; align-items:center; justify-content:space-between; height:100% }\n" if not is_app else "3. .navbar { display:flex; align-items:center; justify-content:space-between; height:72px; padding:0 24px; border-bottom:1px solid var(--color-border) }\n")
+                + "4. .navbar__utility { display:flex; align-items:center; gap:16px }\n"
+                + "5. .cart-trigger { position:relative; display:flex; align-items:center }\n"
+                + "6. .cart-count { position:absolute; top:-8px; right:-8px; background:var(--color-primary); color:white; font-size:10px; padding:2px 6px; border-radius:10px; font-weight:bold }\n"
+                + "7. .reveal { transition: all 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); opacity:0; transform:translateY(30px) }\n"
+                + "8. .revealed { opacity:1; transform:translateY(0) }\n"
+                "9. .card { background:var(--color-surface); border:1px solid var(--color-border); transition:all 0.4s ease }\n"
+                "10. .card:hover { transform:translateY(-8px); border-color:var(--color-primary); box-shadow:var(--effect-shadowLarge) }\n"
+                "7. Responsive: Mobile (<768px) must feature a collapsed sidebar/nav with hamburger toggle.\n"
             )
         elif ext == "js":
             type_rules = (
-                "Clean vanilla JS (ES6+), under 60 lines, in DOMContentLoaded.\n"
-                "FIRST LINE inside DOMContentLoaded: document.body.classList.add('js-ready');\n"
-                "Then implement ONLY:\n"
-                "1. Hamburger: querySelector('.hamburger').onclick => querySelector('.nav-links').classList.toggle('open')\n"
-                "2. Reveal: IntersectionObserver on all '.reveal' elements, add class 'revealed' on intersect, then unobserve\n"
-                "3. Active nav: compare current page to .nav-link href, add class 'active'\n"
-                "4. Smooth scroll for anchor links\n"
-                "5. Sticky header shadow: on scroll, add box-shadow to .header when scrollY > 10\n"
-                "DO NOT add anything else. No extra variables.\n"
+                "Mission-critical ES6+ JS, focused on performance and interaction.\n"
+                "1. Initialization: document.body.classList.add('js-ready') on DOMContentLoad.\n"
+                f"2. {('Sidebar' if is_app else 'Mobile Nav')}: Multi-state toggle (.open) for hamburger button.\n"
+                "3. Advanced Intersections: Detailed IntersectionObserver for '.reveal' adding '.revealed'.\n"
+                "4. Active State: Intelligent path matching for navigation link highlighting.\n"
+                "5. Scroll effects: Sticky navbar thresholding and section parallax where applicable.\n"
             )
         else:
             type_rules = f"Generate complete content for this {ext} file.\n"

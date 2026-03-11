@@ -148,6 +148,7 @@ export function AiEditor({ accessToken }: { accessToken?: string }) {
   const [chatInput, setChatInput] = useState('')
   const [diffVisible, setDiffVisible] = useState(false)
   const [diffEdits, setDiffEdits] = useState<{ file: string; added: number; removed: number }[]>([])
+  const [isFullscreen, setIsFullscreen] = useState(false)
 
   const [buildMsg, setBuildMsg] = useState('Scaffolding project…')
   const [buildPct, setBuildPct] = useState(0)
@@ -183,34 +184,34 @@ export function AiEditor({ accessToken }: { accessToken?: string }) {
 
   const loadAudit = useCallback(
     async (generationId: string) => {
-    try {
-      setAuditError(null)
-      setAuditLoading(true)
-      const items = await listAuditEvents(generationId, accessToken)
-      setAuditEvents(items)
-    } catch (e: any) {
-      setAuditError(e?.message ?? 'Unable to load audit')
-      setAuditEvents([])
-    } finally {
-      setAuditLoading(false)
-    }
+      try {
+        setAuditError(null)
+        setAuditLoading(true)
+        const items = await listAuditEvents(generationId, accessToken)
+        setAuditEvents(items)
+      } catch (e: any) {
+        setAuditError(e?.message ?? 'Unable to load audit')
+        setAuditEvents([])
+      } finally {
+        setAuditLoading(false)
+      }
     },
     [accessToken],
   )
 
   const loadVersions = useCallback(
     async (generationId: string) => {
-    try {
-      setVersionsError(null)
-      setVersionsLoading(true)
-      const v = await getGenerationVersions(generationId, accessToken)
-      setVersions(v)
-    } catch (e: any) {
-      setVersionsError(e?.message ?? 'Unable to load versions')
-      setVersions(null)
-    } finally {
-      setVersionsLoading(false)
-    }
+      try {
+        setVersionsError(null)
+        setVersionsLoading(true)
+        const v = await getGenerationVersions(generationId, accessToken)
+        setVersions(v)
+      } catch (e: any) {
+        setVersionsError(e?.message ?? 'Unable to load versions')
+        setVersions(null)
+      } finally {
+        setVersionsLoading(false)
+      }
     },
     [accessToken],
   )
@@ -648,424 +649,185 @@ document.addEventListener('click', function(e) {
 
   if (!ideVisible) {
     return (
-      <div id="onboarding" className="flex items-center justify-center min-h-screen">
-        <div className="w-[560px] relative">
-          <div
-            className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[480px] h-[260px] pointer-events-none"
-            style={{
-              background: 'radial-gradient(ellipse,rgba(110,231,183,.07) 0%,transparent 70%)',
-            }}
-          ></div>
+      <div id="onboarding" className="min-h-screen flex flex-col items-center justify-center p-6 sm:p-12 overflow-x-hidden relative">
+        <div className="w-full max-w-5xl space-y-12 relative z-10">
+          <header className="text-center space-y-6">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full glass border-emerald-500/20 text-[10px] uppercase tracking-[0.2em] font-black text-emerald-400 mb-2">
+              <span className="w-1 h-1 rounded-full bg-emerald-400 animate-pulse" />
+              Smarter Code Generation
+            </div>
+            <h1 className="text-6xl sm:text-7xl font-black tracking-tightest leading-tight">
+              Build your next <span className="glow-text-subtle" style={{ color: 'var(--accent)' }}>Masterpiece</span>.
+            </h1>
+            <p className="text-lg text-slate-400 font-medium max-w-2xl mx-auto leading-relaxed">
+              Orchestrate a swarm of AI agents to architect, design, and code your entire web application at the speed of thought.
+            </p>
+          </header>
 
-          <div id="step-pills" className="flex justify-center items-center gap-2 mb-9">
-            {pillTitles.map((title, i) => {
-              const active = i <= currentStep
-              return (
-                <div key={title} className="flex items-center gap-1">
-                  <div
-                    className="w-6 h-6 rounded-full flex items-center justify-center mono font-bold"
-                    style={{
-                      fontSize: 11,
-                      background: active ? '#6ee7b7' : 'rgba(255,255,255,.05)',
-                      color: active ? '#000' : 'rgba(255,255,255,.25)',
-                    }}
-                  >
-                    {i + 1}
-                  </div>
-                  <span
-                    className="font-semibold"
-                    style={{ fontSize: 12, color: active ? '#6ee7b7' : 'rgba(255,255,255,.25)' }}
-                  >
-                    {title}
-                  </span>
-                  {i < 3 ? (
-                    <div
-                      className="mx-1"
-                      style={{ width: 20, height: 1, background: i < currentStep ? '#6ee7b7' : 'rgba(255,255,255,.1)' }}
-                    />
-                  ) : null}
-                </div>
-              )
-            })}
-          </div>
-
-          <div
-            className="rounded-2xl p-9"
-            style={{ background: 'rgba(255,255,255,.03)', border: '1px solid rgba(255,255,255,.08)' }}
-          >
-            {currentStep === 0 ? (
-              <div>
-                <h2 className="text-2xl font-extrabold text-slate-100 mb-1">Start a new project</h2>
-                <p className="text-sm mb-7" style={{ color: 'rgba(255,255,255,.35)' }}>
-                  Upload designs, wireframes, PDFs or describe your idea
-                </p>
-
-                <div
-                  id="dropzone"
-                  className="rounded-xl p-9 text-center cursor-pointer mb-5"
-                  style={{
-                    border: '2px dashed rgba(110,231,183,.25)',
-                    background: 'rgba(110,231,183,.02)',
-                  }}
-                  onClick={() => fileInputRef.current?.click()}
-                  onDragOver={(e) => e.preventDefault()}
-                  onDrop={onDrop}
-                >
-                  <div className="text-4xl mb-3">↑</div>
-                  <div className="text-sm mb-1" style={{ color: 'rgba(255,255,255,.5)' }}>
-                    Drag & drop files here
-                  </div>
-                  <div className="text-xs" style={{ color: 'rgba(255,255,255,.25)' }}>
-                    PNG · JPG · PDF · TXT · Figma exports
-                  </div>
-                </div>
-
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  className="hidden"
-                  multiple
-                  onChange={(e) => {
-                    onDropFiles(Array.from(e.target.files || []))
-                    // Allow selecting the same file again (browser otherwise won't fire onChange).
-                    e.currentTarget.value = ''
-                  }}
-                />
-
-                <div id="dropped-list" className="mb-4">
-                  {droppedFiles.map((f) => (
-                    <div
-                      key={f.name + ':' + f.size}
-                      className="flex items-center gap-2 mono text-xs px-3 py-1 rounded-md mb-1"
-                      style={{ background: 'rgba(110,231,183,.07)' }}
-                    >
-                      <span style={{ color: '#6ee7b7' }}>✓</span>
-                      <span style={{ color: 'rgba(255,255,255,.6)' }}>{f.name}</span>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="flex gap-2 mb-6">
-                  <button
-                    onClick={() => {
-                      // demo chips: no actual file, only for look
-                      setDroppedFiles((prev) => prev)
-                    }}
-                    className="mono text-xs px-3 py-1 rounded-md cursor-pointer"
-                    style={{
-                      background: 'rgba(255,255,255,.04)',
-                      border: '1px solid rgba(255,255,255,.08)',
-                      color: 'rgba(255,255,255,.4)',
-                    }}
-                    type="button"
-                  >
-                    + wireframe.png
-                  </button>
-                  <button
-                    onClick={() => setDroppedFiles((prev) => prev)}
-                    className="mono text-xs px-3 py-1 rounded-md cursor-pointer"
-                    style={{
-                      background: 'rgba(255,255,255,.04)',
-                      border: '1px solid rgba(255,255,255,.08)',
-                      color: 'rgba(255,255,255,.4)',
-                    }}
-                    type="button"
-                  >
-                    + design.pdf
-                  </button>
-                  <button
-                    onClick={() => setDroppedFiles((prev) => prev)}
-                    className="mono text-xs px-3 py-1 rounded-md cursor-pointer"
-                    style={{
-                      background: 'rgba(255,255,255,.04)',
-                      border: '1px solid rgba(255,255,255,.08)',
-                      color: 'rgba(255,255,255,.4)',
-                    }}
-                    type="button"
-                  >
-                    + notes.txt
-                  </button>
-                </div>
-
-                <button
-                  onClick={() => goStep(1)}
-                  className="w-full py-3 rounded-xl font-bold text-sm text-black cursor-pointer"
-                  style={{ background: '#6ee7b7' }}
-                  type="button"
-                >
-                  Continue →
-                </button>
-              </div>
-            ) : null}
-
-            {currentStep === 1 ? (
-              <div>
-                <h2 className="text-2xl font-extrabold text-slate-100 mb-1">Choose your framework</h2>
-                <p className="text-sm mb-6" style={{ color: 'rgba(255,255,255,.35)' }}>
-                  I'll scaffold and configure everything for you
-                </p>
-
-                <div id="fw-grid" className="grid grid-cols-2 gap-2 mb-6">
-                  {FRAMEWORKS.map((fw) => (
-                    <button
-                      key={fw}
-                      className={
-                        'fw-btn text-sm font-semibold text-left px-3 py-3 rounded-xl cursor-pointer ' +
-                        (selectedFw === fw ? 'selected' : '')
-                      }
-                      style={{
-                        background: 'rgba(255,255,255,.04)',
-                        border: '1px solid rgba(255,255,255,.07)',
-                        color: 'rgba(255,255,255,.55)',
-                        fontFamily: 'Syne,sans-serif',
-                        transition: 'all .2s',
-                      }}
-                      onClick={() => setSelectedFw(fw)}
-                      type="button"
-                    >
-                      {fw}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => goStep(0)}
-                    className="flex-1 py-3 rounded-xl text-sm cursor-pointer"
-                    style={{
-                      background: 'rgba(255,255,255,.04)',
-                      border: '1px solid rgba(255,255,255,.08)',
-                      color: 'rgba(255,255,255,.4)',
-                    }}
-                    type="button"
-                  >
-                    ← Back
-                  </button>
-                  <button
-                    onClick={() => goStep(2)}
-                    className="flex-[2] py-3 rounded-xl font-bold text-sm cursor-pointer"
-                    style={{
-                      background: selectedFw ? '#6ee7b7' : 'rgba(255,255,255,.07)',
-                      color: selectedFw ? '#000' : 'rgba(255,255,255,.25)',
-                    }}
-                    disabled={!selectedFw}
-                    type="button"
-                  >
-                    Continue →
-                  </button>
-                </div>
-              </div>
-            ) : null}
-
-            {currentStep === 2 ? (
-              <div>
-                <h2 className="text-2xl font-extrabold text-slate-100 mb-1">A few questions</h2>
-                <p className="text-sm mb-6" style={{ color: 'rgba(255,255,255,.35)' }}>
-                  Help me understand your project better
-                </p>
-
-                <div className="flex flex-col gap-4 mb-6">
-                  <div>
-                    <label
-                      className="block mono uppercase tracking-widest mb-1"
-                      style={{ fontSize: 10, color: 'rgba(255,255,255,.5)', fontWeight: 700 }}
-                    >
-                      Project name
-                    </label>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div className="lg:col-span-2 space-y-8">
+              <div className="glass p-8 rounded-3xl border-white/5 space-y-8">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                  <div className="space-y-2">
+                    <label className="text-[10px] uppercase tracking-widest font-black text-slate-500 ml-1">Project Name</label>
                     <input
+                      className="input-field w-full h-14 text-lg"
+                      placeholder="super-studio-v1"
                       value={projectName}
                       onChange={(e) => setProjectName(e.target.value)}
-                      className="mono text-xs w-full px-3 py-2 rounded-lg"
-                      style={{
-                        background: 'rgba(255,255,255,.04)',
-                        border: '1px solid rgba(255,255,255,.09)',
-                        color: '#f1f5f9',
-                      }}
                     />
                   </div>
-                  <div>
-                    <label
-                      className="block mono uppercase tracking-widest mb-1"
-                      style={{ fontSize: 10, color: 'rgba(255,255,255,.5)', fontWeight: 700 }}
-                    >
-                      What are you building?
-                    </label>
-                    <input
-                      value={buildingWhat}
-                      onChange={(e) => setBuildingWhat(e.target.value)}
-                      className="mono text-xs w-full px-3 py-2 rounded-lg"
-                      style={{
-                        background: 'rgba(255,255,255,.04)',
-                        border: '1px solid rgba(255,255,255,.09)',
-                        color: '#f1f5f9',
-                      }}
-                    />
-                  </div>
-                  <div>
-                    <label
-                      className="block mono uppercase tracking-widest mb-1"
-                      style={{ fontSize: 10, color: 'rgba(255,255,255,.5)', fontWeight: 700 }}
-                    >
-                      Need authentication?
-                    </label>
-                    <input
-                      value={authNeed}
-                      onChange={(e) => setAuthNeed(e.target.value)}
-                      className="mono text-xs w-full px-3 py-2 rounded-lg"
-                      style={{
-                        background: 'rgba(255,255,255,.04)',
-                        border: '1px solid rgba(255,255,255,.09)',
-                        color: '#f1f5f9',
-                      }}
-                    />
-                  </div>
-                  <div>
-                    <label
-                      className="block mono uppercase tracking-widest mb-1"
-                      style={{ fontSize: 10, color: 'rgba(255,255,255,.5)', fontWeight: 700 }}
-                    >
-                      Styling approach?
-                    </label>
-                    <input
-                      value={stylingApproach}
-                      onChange={(e) => setStylingApproach(e.target.value)}
-                      className="mono text-xs w-full px-3 py-2 rounded-lg"
-                      style={{
-                        background: 'rgba(255,255,255,.04)',
-                        border: '1px solid rgba(255,255,255,.09)',
-                        color: '#f1f5f9',
-                      }}
-                    />
-                  </div>
-
-                  <div>
-                    <label
-                      className="block mono uppercase tracking-widest mb-1"
-                      style={{ fontSize: 10, color: 'rgba(255,255,255,.5)', fontWeight: 700 }}
-                    >
-                      Prompt (optional)
-                    </label>
-                    <textarea
-                      value={customPrompt}
-                      onChange={(e) => setCustomPrompt(e.target.value)}
-                      rows={4}
-                      className="mono text-xs w-full px-3 py-2 rounded-lg"
-                      style={{
-                        background: 'rgba(255,255,255,.04)',
-                        border: '1px solid rgba(255,255,255,.09)',
-                        color: '#f1f5f9',
-                        resize: 'vertical',
-                      }}
-                      placeholder="Describe what you want (e.g., Login page with email/password + remember me).\n\nFor HTML/CSS output: Return index.html and styles.css for a simple landing page in HTML and CSS."
-                    />
-                    <div className="mono text-[10px] mt-1" style={{ color: 'rgba(255,255,255,.35)' }}>
-                      If empty, we auto-generate a prompt from the questions above.
+                  <div className="space-y-2">
+                    <label className="text-[10px] uppercase tracking-widest font-black text-slate-500 ml-1">Stack Architecture</label>
+                    <div className="flex gap-2">
+                      {[
+                        { id: 'React', icon: '⚛️', label: 'React' },
+                        { id: 'HTML/CSS', icon: '🎨', label: 'Vanilla' }
+                      ].map(fw => (
+                        <button
+                          key={fw.id}
+                          onClick={() => setSelectedFw(fw.id as any)}
+                          className={`flex-1 h-14 flex items-center justify-center gap-3 rounded-2xl border font-bold transition-all ${selectedFw === fw.id ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-400' : 'border-white/5 bg-white/2 text-slate-500 hover:bg-white/5'}`}
+                        >
+                          <span>{fw.icon}</span>
+                          <span className="text-sm">{fw.label}</span>
+                        </button>
+                      ))}
                     </div>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex justify-between items-end mb-1">
+                    <label className="text-[10px] uppercase tracking-widest font-black text-slate-500 ml-1">Visual Intent & Requirements</label>
                     <button
-                      type="button"
-                      className="mono text-[10px] mt-2 px-2 py-1 rounded"
-                      style={{ background: 'rgba(255,255,255,.04)', border: '1px solid rgba(255,255,255,.08)', color: 'rgba(255,255,255,.65)' }}
-                      onClick={() =>
-                        setCustomPrompt(
-                          'Return index.html and styles.css for a simple landing page in HTML and CSS. Do not use React or TSX.',
-                        )
-                      }
+                      className="text-[10px] font-bold text-emerald-500/60 hover:text-emerald-400 underline underline-offset-4 decoration-emerald-500/20"
+                      onClick={() => setCustomPrompt('Create a premium fintech dashboard with glassmorphism, dark mode, complex data visualizations using SVG/CSS, and a multi-step onboarding flow. Use a sophisticated deep space color palette with cyan accents.')}
                     >
-                      Use HTML/CSS example prompt
+                      Use FinTech Template
                     </button>
                   </div>
+                  <textarea
+                    className="input-field w-full h-[240px] resize-none py-6 px-6 text-base leading-relaxed"
+                    placeholder="E.g. Build me a high-end furniture e-commerce store with a minimalist grid, smooth hover transitions, and a responsive product detail page..."
+                    value={customPrompt}
+                    onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setCustomPrompt(e.target.value)}
+                  />
                 </div>
 
-                <div className="flex gap-2">
+                <div className="pt-4">
                   <button
-                    onClick={() => goStep(1)}
-                    className="flex-1 py-3 rounded-xl text-sm cursor-pointer"
-                    style={{
-                      background: 'rgba(255,255,255,.04)',
-                      border: '1px solid rgba(255,255,255,.08)',
-                      color: 'rgba(255,255,255,.4)',
-                    }}
-                    type="button"
+                    onClick={startBuild}
+                    disabled={isBuilding || !projectName || !customPrompt}
+                    className={`
+                      w-full relative px-12 py-5 rounded-2xl font-black text-lg tracking-widest uppercase transition-all duration-500
+                      ${isBuilding || !projectName || !customPrompt
+                        ? 'bg-slate-800 text-slate-600 cursor-not-allowed opacity-50'
+                        : 'bg-emerald-500 text-slate-950 hover:bg-emerald-400 active:scale-[0.98] shadow-[0_0_50px_rgba(16,185,129,0.3)]'}
+                    `}
                   >
-                    ← Back
-                  </button>
-                  <button
-                    onClick={() => goStep(3)}
-                    className="flex-[2] py-3 rounded-xl font-bold text-sm cursor-pointer text-black"
-                    style={{ background: '#6ee7b7' }}
-                    type="button"
-                  >
-                    Generate Project →
-                  </button>
-                </div>
-              </div>
-            ) : null}
-
-            {currentStep === 3 ? (
-              <div className="text-center py-6">
-                <div className="spin text-5xl inline-block mb-5">⚙</div>
-                <h2 className="text-xl font-extrabold text-slate-100 mb-2">Building your project…</h2>
-                <p className="mono text-xs mb-4" style={{ color: 'rgba(255,255,255,.35)' }}>
-                  {buildMsg}
-                </p>
-                <div className="rounded-full h-[5px] mb-3" style={{ background: 'rgba(255,255,255,.06)' }}>
-                  <div
-                    className="h-full rounded-full progress-bar"
-                    style={{
-                      width: `${buildPct}%`,
-                      background: 'linear-gradient(90deg,#6ee7b7,#34d399)',
-                    }}
-                  ></div>
-                </div>
-                <span className="mono text-xs" style={{ color: '#6ee7b7' }}>
-                  {Math.floor(buildPct)}%
-                </span>
-
-                {apiResult && !buildError ? (
-                  <div className="mt-3 mono text-xs" style={{ color: 'rgba(255,255,255,.45)' }}>
-                    generationId: <span style={{ color: '#6ee7b7' }}>{apiResult.generationId ?? '(unknown)'}</span>
-                    {sentPrompt ? (
-                      <div className="mt-2" style={{ color: 'rgba(255,255,255,.35)' }}>
-                        prompt:{' '}
-                        <span style={{ color: 'rgba(255,255,255,.55)' }}>
-                          {sentPrompt.slice(0, 180)}
-                          {sentPrompt.length > 180 ? '…' : ''}
-                        </span>
+                    {isBuilding ? (
+                      <div className="flex items-center justify-center gap-4">
+                        <div className="w-5 h-5 border-2 border-slate-900/30 border-t-slate-900 rounded-full animate-spin" />
+                        <span>Initializing Swarm...</span>
                       </div>
-                    ) : null}
-                  </div>
-                ) : null}
-
-                {buildError ? (
-                  <div className="mt-6 text-left p-3 rounded-lg" style={{ background: 'rgba(248,113,113,.07)', border: '1px solid rgba(248,113,113,.25)' }}>
-                    <div className="mono text-xs" style={{ color: '#f87171' }}>
-                      Build failed: {buildError}
-                    </div>
-                    <button
-                      className="mt-3 w-full py-2 rounded-md font-bold text-sm text-black"
-                      style={{ background: '#6ee7b7' }}
-                      onClick={() => goStep(2)}
-                      type="button"
-                    >
-                      Back to questions
-                    </button>
-                  </div>
-                ) : null}
-
-                {!buildError && !isBuilding ? (
-                  <button
-                    className="mt-6 w-full py-3 rounded-xl font-bold text-sm text-black"
-                    style={{ background: '#6ee7b7' }}
-                    onClick={() => setIdeVisible(true)}
-                    type="button"
-                  >
-                    Open IDE
+                    ) : (
+                      'Execute Dream Vision'
+                    )}
                   </button>
-                ) : null}
+                </div>
               </div>
-            ) : null}
+            </div>
+
+            <div className="space-y-8">
+              <div className="glass p-8 rounded-3xl border-white/5 space-y-6">
+                <h3 className="text-sm uppercase tracking-[0.2em] font-black text-slate-400">Agent Status</h3>
+                <div className="space-y-6">
+                  {[
+                    { agent: 'Planner', desc: 'Strategy Orchestration', status: buildPct >= 5 ? 'ACTIVE' : 'IDLE' },
+                    { agent: 'Architect', desc: 'System Design', status: buildPct >= 20 ? 'ACTIVE' : 'IDLE' },
+                    { agent: 'Engineer', desc: 'Production Codebase', status: buildPct >= 50 ? 'ACTIVE' : 'IDLE' }
+                  ].map((a, i) => (
+                    <div key={a.agent} className="flex gap-4 group">
+                      <div className={`w-10 h-10 rounded-xl glass border-white/5 flex items-center justify-center font-bold transition-all ${a.status === 'ACTIVE' ? 'text-emerald-400 border-emerald-500/20 bg-emerald-500/10' : 'text-slate-600'}`}>
+                        {i + 1}
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-black text-slate-200">{a.agent}</span>
+                          <span className={`text-[8px] font-black px-1.5 py-0.5 rounded border ${a.status === 'ACTIVE' ? 'border-emerald-500/30 text-emerald-500 bg-emerald-500/5' : 'border-white/5 text-slate-600'}`}>
+                            {a.status}
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-slate-500 font-bold uppercase tracking-widest mt-0.5">{a.desc}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {isBuilding && (
+                  <div className="pt-4 space-y-4">
+                    <div className="h-1 bg-white/5 rounded-full overflow-hidden">
+                      <div className="h-full bg-emerald-500 rounded-full progress-bar shadow-[0_0_10px_#10b981]" style={{ width: `${buildPct}%` }} />
+                    </div>
+                    <div className="flex justify-between items-center text-[10px] font-black tracking-widest opacity-40 italic">
+                      <span>{buildMsg}</span>
+                      <span>{Math.floor(buildPct)}%</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="glass p-8 rounded-3xl border-white/5">
+                <div className="flex items-center gap-3 mb-6">
+                  <div className="w-8 h-8 rounded-lg bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400 text-sm">✦</div>
+                  <h3 className="text-sm uppercase tracking-[0.2em] font-black text-slate-400">Capabilities</h3>
+                </div>
+                <div className="grid grid-cols-1 gap-2">
+                  {[
+                    'Multi-file Codebase Generation',
+                    'Production-ready Best Practices',
+                    'Dynamic System Design',
+                    'Real-time Visual Updates',
+                    'Swarm Intelligent Orchestration'
+                  ].map(cap => (
+                    <div key={cap} className="flex items-center gap-2 text-[10px] font-bold text-slate-400">
+                      <span className="text-emerald-500">✓</span>
+                      <span>{cap}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
           </div>
+
+          <footer className="text-center pt-8">
+            <p className="text-[10px] font-black text-slate-600 uppercase tracking-[0.3em]">
+              Authorized Environment · v2.4.0-premium
+            </p>
+          </footer>
         </div>
+
+        {/* Build Success Overlay */}
+        {apiResult && !isBuilding && !ideVisible && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-xl animate-in fade-in duration-500">
+            <div className="glass p-12 rounded-[2.5rem] border-white/10 max-w-lg w-full text-center space-y-8 shadow-2xl">
+              <div className="w-24 h-24 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center mx-auto">
+                <span className="text-4xl">🚀</span>
+              </div>
+              <div className="space-y-2">
+                <h2 className="text-3xl font-black tracking-tight">Mission Accomplished</h2>
+                <p className="text-slate-400 font-medium">Your architectural vision has been materialized into code.</p>
+              </div>
+              <button
+                onClick={() => setIdeVisible(true)}
+                className="w-full py-5 rounded-2xl bg-emerald-500 text-slate-950 font-black text-lg tracking-widest uppercase hover:bg-emerald-400 transition-all shadow-lg hover:shadow-emerald-500/25"
+              >
+                Launch Editor →
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     )
   }
@@ -1077,87 +839,75 @@ document.addEventListener('click', function(e) {
         className="flex items-center gap-3 px-4 shrink-0"
         style={{ height: 40, background: '#0d1117', borderBottom: '1px solid rgba(255,255,255,.07)' }}
       >
-        <span className="font-extrabold text-sm tracking-tight" style={{ color: '#6ee7b7' }}>
+        <span className="font-extrabold text-sm tracking-tight heading" style={{ color: 'var(--accent)' }}>
           ✦ AI Editor
         </span>
-        <span className="mono text-xs" style={{ color: 'rgba(255,255,255,.25)' }}>
+        <span className="mono text-[10px] uppercase tracking-wider opacity-40 ml-1">
           {projectName}
         </span>
         <div className="flex-1" />
-        <span className="mono text-xs px-2 py-1 rounded" style={{ background: 'rgba(110,231,183,.12)', color: '#6ee7b7' }}>
+        <span className="mono text-[10px] px-2 py-0.5 rounded-full glass border-emerald-500/20" style={{ color: 'var(--accent)' }}>
           {previewSrcDoc ? 'HTML/CSS' : `${selectedFw ?? 'React'} + Vite`}
         </span>
-        <div className="w-2 h-2 rounded-full" style={{ background: '#34d399', boxShadow: '0 0 6px #34d399' }} />
-        <span className="mono text-xs" style={{ color: 'rgba(255,255,255,.25)' }}>
+        <div className="w-2 h-2 rounded-full glow-pulse" style={{ background: 'var(--accent)' }} />
+        <span className="mono text-[10px] opacity-40">
           localhost:5173
         </span>
       </div>
 
       <div className="flex flex-1 overflow-hidden">
         <div
-          className="flex flex-col shrink-0"
-          style={{ width: 210, background: '#0d1117', borderRight: '1px solid rgba(255,255,255,.07)' }}
+          className="flex flex-col shrink-0 glass"
+          style={{ width: 240, borderRight: '1px solid var(--border)', background: 'rgba(2, 6, 23, 0.4)' }}
         >
-          <div className="flex justify-between items-center px-3 pt-2 pb-1">
+          <div className="flex justify-between items-center px-4 pt-4 pb-2">
             <span
-              className="mono uppercase tracking-widest"
-              style={{ fontSize: 10, color: 'rgba(255,255,255,.3)', fontWeight: 700 }}
+              className="mono uppercase tracking-[0.2em]"
+              style={{ fontSize: 9, color: 'var(--text-muted)', fontWeight: 700 }}
             >
               Explorer
             </span>
-            <div className="flex gap-1">
+            <div className="flex gap-2">
               <button
-                className="text-sm px-1 rounded cursor-pointer"
-                style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,.3)' }}
+                className="hover:text-emerald-400 transition-colors cursor-pointer p-1"
+                style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,.2)' }}
                 onClick={() => window.alert('Add file (demo)')}
                 type="button"
               >
-                📄+
-              </button>
-              <button
-                className="text-sm px-1 rounded cursor-pointer"
-                style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,.3)' }}
-                onClick={() => window.alert('Add folder (demo)')}
-                type="button"
-              >
-                📁+
+                📄
               </button>
             </div>
           </div>
-          <div className="flex-1 overflow-y-auto py-1 px-1">{renderTreeNodes(effectiveTree, 0)}</div>
-          <div className="px-3 py-2" style={{ borderTop: '1px solid rgba(255,255,255,.05)' }}>
-            <span className="mono" style={{ fontSize: 10, color: 'rgba(255,255,255,.2)' }}>
-              {fileCount} files
+          <div className="flex-1 overflow-y-auto py-2 px-2 custom-scrollbar">{renderTreeNodes(effectiveTree, 0)}</div>
+          <div className="px-4 py-3" style={{ borderTop: '1px solid var(--border)' }}>
+            <span className="mono" style={{ fontSize: 9, color: 'var(--text-muted)', opacity: 0.5 }}>
+              {fileCount} files scaffolded
             </span>
           </div>
         </div>
 
-        <div className="flex flex-col flex-1 overflow-hidden" style={{ borderRight: '1px solid rgba(255,255,255,.07)' }}>
+        <div className="flex flex-col flex-1 overflow-hidden" style={{ borderRight: '1px solid var(--border)' }}>
           <div
-            className="flex items-center gap-1 px-2 shrink-0"
-            style={{ height: 38, background: '#0d1117', borderBottom: '1px solid rgba(255,255,255,.07)' }}
+            className="flex items-center gap-1 px-4 shrink-0 glass"
+            style={{ height: 44, borderBottom: '1px solid var(--border)' }}
           >
             {([
-              { id: 'preview', label: '⬡ Preview' },
-              { id: 'code', label: '⟨/⟩ Code' },
-              { id: 'terminal', label: '$ Terminal' },
+              { id: 'preview', label: 'Preview' },
+              { id: 'code', label: 'Code' },
+              { id: 'terminal', label: 'Terminal' },
             ] as const).map((t) => {
               const active = centerTab === t.id
               return (
                 <button
                   key={t.id}
-                  className={
-                    'center-tab px-4 py-1 text-xs font-semibold border-none bg-transparent cursor-pointer rounded-t ' +
-                    (active ? '' : 'tab-inactive')
-                  }
-                  style={{
-                    borderBottom: active ? '2px solid #6ee7b7' : '2px solid transparent',
-                    color: active ? '#6ee7b7' : undefined,
-                  }}
+                  className={`relative px-6 h-full text-[9px] font-black tracking-[0.2em] uppercase transition-all duration-300 cursor-pointer ${active ? 'text-emerald-400 bg-emerald-500/5' : 'text-slate-500 hover:text-slate-300 hover:bg-white/2'}`}
                   onClick={() => setCenterTab(t.id)}
                   type="button"
                 >
                   {t.label}
+                  {active && (
+                    <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-emerald-500 shadow-[0_0_10px_#10b981]" />
+                  )}
                 </button>
               )
             })}
@@ -1165,125 +915,126 @@ document.addEventListener('click', function(e) {
             <div className="flex-1" />
 
             <button
-              className="flex items-center gap-1 px-3 py-1 text-xs font-semibold rounded-md cursor-pointer"
-              style={{
-                border: '1px solid ' + (selectMode ? 'rgba(110,231,183,.35)' : 'transparent'),
-                color: selectMode ? '#6ee7b7' : 'rgba(255,255,255,.35)',
-                background: selectMode ? 'rgba(110,231,183,.1)' : 'transparent',
-                transition: 'all .15s',
-              }}
+              className={`flex items-center gap-2 px-4 py-1.5 text-[10px] font-black tracking-widest uppercase rounded-xl transition-all duration-300 cursor-pointer border ${selectMode
+                ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.15)]'
+                : 'border-white/5 bg-white/2 text-slate-500 hover:bg-white/5'
+                }`}
               onClick={() => {
-                setSelectMode((v) => !v)
+                setSelectMode((v: boolean) => !v)
                 setSelectedEl(null)
               }}
               type="button"
             >
-              <span style={{ fontSize: 15 }}>⊕</span> <span>{selectMode ? 'Selecting…' : 'Select'}</span>
+              <span className="text-xs">{selectMode ? '●' : '⊕'}</span> <span>{selectMode ? 'Selecting' : 'Select'}</span>
             </button>
 
-            <div className="w-px h-4 mx-2" style={{ background: 'rgba(255,255,255,.07)' }} />
+            <div className="w-px h-4 mx-3 bg-white/10" />
+
+            <div className="flex bg-white/5 p-1 rounded-lg gap-1">
+              <button
+                className={`w-8 h-7 flex items-center justify-center rounded-md transition-all cursor-pointer ${!isMobile ? 'bg-white/10 text-white' : 'text-slate-500 hover:text-slate-300'}`}
+                onClick={() => setIsMobile(false)}
+                title="Desktop View"
+                type="button"
+              >
+                🖥
+              </button>
+              <button
+                className={`w-8 h-7 flex items-center justify-center rounded-md transition-all cursor-pointer ${isMobile ? 'bg-white/10 text-white' : 'text-slate-500 hover:text-slate-300'}`}
+                onClick={() => setIsMobile(true)}
+                title="Mobile View"
+                type="button"
+              >
+                📱
+              </button>
+            </div>
+
+            <div className="w-px h-4 mx-3 bg-white/10" />
 
             <button
-              className="text-base px-2 py-1 rounded cursor-pointer"
-              style={{ background: !isMobile ? 'rgba(255,255,255,.08)' : 'transparent', border: 'none', color: !isMobile ? '#f1f5f9' : 'rgba(255,255,255,.3)' }}
-              onClick={() => setIsMobile(false)}
+              className={`w-8 h-8 flex items-center justify-center rounded-lg transition-all cursor-pointer border ${isFullscreen ? 'border-emerald-500 bg-emerald-500/10 text-emerald-400 shadow-[0_0_10px_rgba(16,185,129,0.2)]' : 'border-white/10 bg-white/5 text-slate-500 hover:text-slate-300 hover:bg-white/10'}`}
+              onClick={() => setIsFullscreen(!isFullscreen)}
+              title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen Preview'}
               type="button"
             >
-              🖥
-            </button>
-            <button
-              className="text-base px-2 py-1 rounded cursor-pointer"
-              style={{ background: isMobile ? 'rgba(255,255,255,.08)' : 'transparent', border: 'none', color: isMobile ? '#f1f5f9' : 'rgba(255,255,255,.3)' }}
-              onClick={() => setIsMobile(true)}
-              type="button"
-            >
-              📱
+              {isFullscreen ? '⤫' : '⛶'}
             </button>
           </div>
 
-          <div className="flex-1 overflow-auto relative" style={{ background: centerTab === 'code' ? '#0d1117' : '#0a0f1a' }}>
+          <div className="flex-1 overflow-auto relative bg-[#020617]">
             {centerTab === 'preview' ? (
-              <div className="h-full">
+              <div className="h-full flex flex-col">
                 {selectMode ? (
                   <div
-                    className="sticky top-2 mx-2 z-10 text-xs px-3 py-2 rounded-lg mono"
-                    style={{ background: 'rgba(110,231,183,.09)', border: '1px solid rgba(110,231,183,.25)', color: '#6ee7b7' }}
+                    className="absolute top-4 left-1/2 -translate-x-1/2 z-10 text-[10px] px-4 py-2 rounded-full glass border-emerald-500/30 text-emerald-400 font-bold mono shadow-2xl"
                   >
-                    ⊕ Click any element to reference it in chat
+                    ⊕ Click UI elements to modify them
                   </div>
                 ) : null}
 
-                <div className="relative h-full">
-                  <div
-                    style={{
-                      width: isMobile ? 375 : '100%',
-                      height: '100%',
-                      maxWidth: '100%',
-                      margin: isMobile ? '20px auto' : 0,
-                      border: isMobile ? '1px solid rgba(255,255,255,.1)' : 'none',
-                      borderRadius: isMobile ? 12 : 0,
-                      overflow: 'hidden',
-                    }}
-                  >
-                    {previewSrcDoc ? (
-                      <iframe
-                        key={previewKey}
-                        title="preview"
-                        sandbox="allow-same-origin allow-scripts"
-                        style={{ width: '100%', height: '100%', border: 'none', background: '#fff' }}
-                        srcDoc={previewSrcDoc}
-                      />
-                    ) : (
-                      <>
-                        <nav style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 24px', background: '#1e293b', fontFamily: 'sans-serif' }}>
-                          <span style={{ color: '#6ee7b7', fontWeight: 700, fontSize: 15 }}>MyApp</span>
-                          <div style={{ display: 'flex', gap: 18 }}>
-                            <a href="#" onClick={(e) => e.preventDefault()} style={{ color: 'rgba(255,255,255,.55)', textDecoration: 'none', fontSize: 13 }}>
-                              Home
-                            </a>
-                            <a href="#" onClick={(e) => e.preventDefault()} style={{ color: 'rgba(255,255,255,.55)', textDecoration: 'none', fontSize: 13 }}>
-                              About
-                            </a>
-                            <a href="#" onClick={(e) => e.preventDefault()} style={{ color: 'rgba(255,255,255,.55)', textDecoration: 'none', fontSize: 13 }}>
-                              Contact
-                            </a>
-                          </div>
-                        </nav>
-                        <div style={{ textAlign: 'center', padding: '64px 24px', background: 'linear-gradient(135deg,#0f172a 0%,#1a0a2e 100%)', fontFamily: 'sans-serif' }}>
-                          <h1 style={{ color: '#f1f5f9', fontSize: 30, marginBottom: 12, fontWeight: 800 }}>Welcome to My App</h1>
-                          <p style={{ color: 'rgba(255,255,255,.45)', marginBottom: 28, fontSize: 14 }}>Built with React + Vite</p>
-                          <button style={{ background: '#6ee7b7', color: '#000', padding: '10px 26px', border: 'none', borderRadius: 8, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>
-                            Count: 0
+                <div className={`flex-1 relative ${isFullscreen ? 'fixed inset-0 z-50 bg-[#020617] flex flex-col' : ''}`}>
+                  {isFullscreen && (
+                    <div className="flex items-center justify-between px-6 h-14 border-b border-white/10 glass shrink-0">
+                      <div className="flex items-center gap-4">
+                        <span className="text-[10px] font-black tracking-[0.3em] uppercase text-emerald-400">Live Preview</span>
+                        <div className="w-px h-4 bg-white/10" />
+                        <div className="flex gap-2">
+                          <button
+                            className={`px-3 py-1 text-[9px] font-bold rounded ${!isMobile ? 'bg-white/10 text-white' : 'text-slate-500'}`}
+                            onClick={() => setIsMobile(false)}
+                          >
+                            DESKTOP
+                          </button>
+                          <button
+                            className={`px-3 py-1 text-[9px] font-bold rounded ${isMobile ? 'bg-white/10 text-white' : 'text-slate-500'}`}
+                            onClick={() => setIsMobile(true)}
+                          >
+                            MOBILE
                           </button>
                         </div>
-                      </>
-                    )}
-                  </div>
-
-                  {selectMode ? (
-                    <div
-                      className="absolute inset-0"
-                      style={{ zIndex: 5, pointerEvents: previewSrcDoc ? 'none' : 'auto' }}
-                    >
-                      {[
-                        { el: 'Navbar', top: 0, height: 46 },
-                        { el: 'Hero Heading', top: 110, height: 44 },
-                        { el: 'Subtitle', top: 162, height: 28 },
-                        { el: 'Count Button', top: 218, height: 44 },
-                      ].map((z) => (
-                        <div
-                          key={z.el}
-                          className={'select-zone absolute left-0 right-0 cursor-crosshair ' + (selectedEl === z.el ? 'picked' : '')}
-                          style={{ top: z.top, height: z.height, border: '2px solid transparent' }}
-                          onClick={() => setSelectedEl(z.el)}
-                        />
-                      ))}
+                      </div>
+                      <button
+                        onClick={() => setIsFullscreen(false)}
+                        className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-white/5 text-slate-400 hover:text-white transition-all cursor-pointer text-xl"
+                      >
+                        ×
+                      </button>
                     </div>
-                  ) : null}
+                  )}
+                  <div
+                    className={`transition-all duration-500 ease-out ${isFullscreen ? 'flex-1 overflow-auto p-8' : 'h-full'}`}
+                  >
+                    <div
+                      className="transition-all duration-500 ease-out mx-auto"
+                      style={{
+                        width: isMobile ? 375 : '100%',
+                        height: isFullscreen ? (isMobile ? 667 : '100%') : '100%',
+                        borderRadius: isMobile ? 32 : 0,
+                        boxShadow: isMobile ? '0 0 0 12px #0f172a, 0 0 60px rgba(0,0,0,0.8)' : 'none',
+                        overflow: 'hidden',
+                        border: isMobile ? '2px solid rgba(255,255,255,0.05)' : 'none',
+                        background: '#fff'
+                      }}
+                    >
+                      {previewSrcDoc ? (
+                        <iframe
+                          key={previewKey}
+                          title="preview"
+                          sandbox="allow-same-origin allow-scripts"
+                          style={{ width: '100%', height: '100%', border: 'none', background: '#fff' }}
+                          srcDoc={previewSrcDoc}
+                        />
+                      ) : (
+                        <div className="h-full flex items-center justify-center text-slate-500 font-medium">
+                          Waiting for project build...
+                        </div>
+                      )}
+                    </div>
+                  </div>
                 </div>
 
                 {apiResult ? (
-                  <div className="p-4">
+                  <div className="px-6 py-4 glass border-t-0">
                     {(() => {
                       const r: any = (apiResult as any)?.aiReport
                       const ui: any = (apiResult as any)?.uiSpec
@@ -1293,88 +1044,77 @@ document.addEventListener('click', function(e) {
                       const reqsRaw = ui?.meta?.requirements
                       const requirements = Array.isArray(reqsRaw)
                         ? (reqsRaw as any[])
-                            .filter((x) => typeof x === 'string' && x.trim())
-                            .map((s) => String(s).trim())
+                          .filter((x) => typeof x === 'string' && x.trim())
+                          .map((s) => String(s).trim())
                         : []
                       const reqPreview = requirements.slice(0, 3).join(' · ')
                       return (
-                        <>
-                          <div className="mono text-xs" style={{ color: 'rgba(255,255,255,.35)' }}>
-                            llm_provider: <span style={{ color: '#6ee7b7' }}>{String(provider)}</span>
-                            {' · '}
-                            issues: <span style={{ color: issuesCount ? 'rgba(248,113,113,.9)' : 'rgba(255,255,255,.55)' }}>{issuesCount}</span>
+                        <div className="grid grid-cols-2 gap-4">
+                          <div className="space-y-1">
+                            <div className="mono text-[9px] uppercase tracking-wider text-slate-500">Provider</div>
+                            <div className="mono text-xs text-emerald-400 font-bold">{String(provider)}</div>
                           </div>
-                          {pipeline ? (
-                            <div className="mono text-[10px] mt-1" style={{ color: 'rgba(255,255,255,.35)' }}>
-                              pipeline: <span style={{ color: 'rgba(255,255,255,.55)' }}>{pipeline}</span>
-                            </div>
-                          ) : null}
-                          {requirements.length ? (
-                            <div className="mono text-[10px] mt-1" style={{ color: 'rgba(255,255,255,.35)' }}>
-                              requirements:{' '}
-                              <span style={{ color: 'rgba(255,255,255,.55)' }}>
-                                {reqPreview}
-                                {requirements.length > 3 ? ` (+${requirements.length - 3} more)` : ''}
-                              </span>
-                            </div>
-                          ) : null}
-                        </>
+                          <div className="space-y-1">
+                            <div className="mono text-[9px] uppercase tracking-wider text-slate-500">Active Issues</div>
+                            <div className={`mono text-xs font-bold ${issuesCount ? 'text-red-400' : 'text-slate-400'}`}>{issuesCount} detected</div>
+                          </div>
+                          <div className="col-span-2 space-y-1">
+                            <div className="mono text-[9px] uppercase tracking-wider text-slate-500">Pipeline Execution</div>
+                            <div className="mono text-[10px] text-slate-400">{pipeline}</div>
+                          </div>
+                        </div>
                       )
                     })()}
-                    <div className="mono text-xs" style={{ color: 'rgba(255,255,255,.35)' }}>
-                      generationId: <span style={{ color: '#6ee7b7' }}>{apiResult.generationId ?? '(unknown)'}</span>
-                    </div>
-                    {returnedFilePaths.length ? (
-                      <div className="mono text-[10px] mt-2" style={{ color: 'rgba(255,255,255,.35)' }}>
-                        files: <span style={{ color: 'rgba(255,255,255,.55)' }}>{returnedFilePaths.join(', ')}</span>
-                      </div>
-                    ) : null}
-                    {!previewSrcDoc && sentPrompt.toLowerCase().includes('index.html') ? (
-                      <div className="mono text-[10px] mt-2" style={{ color: 'rgba(248,113,113,.8)' }}>
-                        Tip: Prompt asked for index.html, but it was not returned. Click “Use HTML/CSS example prompt” and generate again.
-                      </div>
-                    ) : null}
                   </div>
                 ) : null}
               </div>
             ) : null}
 
             {centerTab === 'code' ? (
-              <div className="p-4">
-                <div className="flex items-center gap-2 mb-4">
-                  <span className="mono text-xs" style={{ color: '#6ee7b7' }}>
+              <div className="h-full flex flex-col">
+                <div className="px-4 py-2 border-b border-white/5 bg-white/2 flex items-center">
+                  <span className="mono text-[10px] text-emerald-400 font-bold bg-emerald-500/10 px-2 py-0.5 rounded">
                     {activeFileName}
                   </span>
                 </div>
-                <pre className="rounded-lg overflow-auto" style={{ background: 'rgba(255,255,255,.03)', padding: 16 }}>
-                  <code className="mono" style={{ fontSize: 12, lineHeight: 1.75 }}>
-                    {activeCode}
-                  </code>
-                </pre>
+                <div className="flex-1 overflow-auto p-4 custom-scrollbar">
+                  <pre className="mono text-[12px] leading-relaxed text-slate-300">
+                    <code>{activeCode}</code>
+                  </pre>
+                </div>
               </div>
             ) : null}
 
             {centerTab === 'terminal' ? (
-              <div className="p-4 mono text-xs">
-                <div style={{ color: '#6ee7b7', marginBottom: 3 }}>$ npm run dev</div>
-                <div style={{ color: 'rgba(255,255,255,.45)', marginBottom: 3 }}>&gt; {projectName}@1.0.0 dev</div>
-                <div style={{ color: 'rgba(255,255,255,.45)', marginBottom: 3 }}>&gt; vite</div>
-                <div style={{ marginBottom: 3 }}>&nbsp;</div>
-                <div style={{ color: '#a78bfa', marginBottom: 3 }}>&nbsp; VITE v5.x&nbsp; ready in 312 ms</div>
-                <div style={{ marginBottom: 3 }}>&nbsp;</div>
-                <div style={{ color: '#34d399', marginBottom: 3 }}>&nbsp; ➜&nbsp; Local:&nbsp;&nbsp; http://localhost:5173/</div>
-                <div style={{ color: '#34d399', marginBottom: 10 }}>&nbsp; ➜&nbsp; Network: http://192.168.1.5:5173/</div>
+              <div className="h-full p-6 mono text-[11px] leading-relaxed bg-[#020617]">
+                <div className="text-emerald-400 flex items-center gap-2 mb-2">
+                  <span className="opacity-50">✦</span>
+                  <span>npm run dev</span>
+                </div>
+                <div className="text-slate-500 mb-1">&gt; {projectName}@1.0.0 dev</div>
+                <div className="text-slate-500 mb-4">&gt; vite</div>
+                <div className="text-purple-400 font-bold mb-4">VITE v5.x ready in 312 ms</div>
+                <div className="flex flex-col gap-1 mb-8">
+                  <div className="flex gap-4">
+                    <span className="text-slate-500 w-16">Local:</span>
+                    <span className="text-emerald-400 underline underline-offset-4 decoration-emerald-500/30">http://localhost:5173/</span>
+                  </div>
+                  <div className="flex gap-4">
+                    <span className="text-slate-500 w-16">Network:</span>
+                    <span className="text-emerald-400">http://192.168.1.5:5173/</span>
+                  </div>
+                </div>
                 <div className="flex items-center gap-2">
-                  <span style={{ color: '#6ee7b7' }}>$</span>
-                  <div className="blink" style={{ width: 7, height: 14, background: '#6ee7b7' }}></div>
+                  <span className="text-emerald-500 font-bold">❯</span>
+                  <div className="blink w-2 h-4 bg-emerald-500/70"></div>
                 </div>
               </div>
             ) : null}
           </div>
         </div>
 
-        <div className="flex flex-col shrink-0" style={{ width: 250, background: '#0d1117' }}>
-          <div className="flex items-center gap-1 px-2" style={{ height: 38, borderBottom: '1px solid rgba(255,255,255,.07)' }}>
+        <div className="flex flex-col shrink-0 glass" style={{ width: 280, background: 'rgba(2, 6, 23, 0.4)' }}>
+          <div className="flex items-center gap-1 px-4 shrink-0 bg-white/2" style={{ height: 44, borderBottom: '1px solid var(--border)' }}>
             {([
               { id: 'console', label: 'Console' },
               { id: 'logs', label: 'Dashboard' },
@@ -1384,31 +1124,41 @@ document.addEventListener('click', function(e) {
               return (
                 <button
                   key={t.id}
-                  className={'right-tab px-3 py-1 text-xs font-semibold bg-transparent border-none cursor-pointer rounded-t ' + (active ? '' : 'tab-inactive')}
-                  style={{
-                    borderBottom: active ? '2px solid #6ee7b7' : '2px solid transparent',
-                    color: active ? '#6ee7b7' : 'rgba(255,255,255,.3)',
-                  }}
+                  className={`relative flex-1 h-full text-[9px] font-black tracking-[0.2em] uppercase transition-all duration-300 cursor-pointer ${active ? 'text-emerald-400 bg-emerald-500/5' : 'text-slate-500 hover:text-slate-300 hover:bg-white/2'}`}
                   onClick={() => setRightTab(t.id)}
                   type="button"
                 >
                   {t.label}
+                  {active && (
+                    <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-emerald-500 shadow-[0_0_10px_#10b981]" />
+                  )}
                 </button>
               )
             })}
           </div>
 
-          <div className="flex-1 overflow-y-auto">
+          <div className="flex-1 overflow-y-auto custom-scrollbar">
             {rightTab === 'component' ? (
-              <div className="p-3">
-                <div className="mono uppercase tracking-widest mb-3" style={{ fontSize: 10, color: 'rgba(255,255,255,.3)' }}>
-                  Component Tree
+              <div className="p-4">
+                <div className="mono uppercase tracking-[0.2em] mb-4" style={{ fontSize: 9, color: 'var(--text-muted)', fontWeight: 700 }}>
+                  Hierarchy
                 </div>
-                <div className="mono text-xs leading-loose">
-                  <div style={{ color: '#a78bfa' }}>App</div>
-                  <div style={{ color: 'rgba(255,255,255,.45)' }}>&nbsp; └ Navbar</div>
-                  <div style={{ color: 'rgba(255,255,255,.45)' }}>&nbsp; └ Hero</div>
-                  <div style={{ color: '#6ee7b7' }}>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; └ button.btn-primary</div>
+                <div className="mono text-[11px] space-y-2">
+                  <div className="text-purple-400 font-bold">App</div>
+                  <div className="text-slate-500 pl-4 border-l border-white/5 py-1">
+                    <div className="flex items-center gap-2">
+                      <span className="opacity-30">├</span>
+                      <span>Navbar</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="opacity-30">└</span>
+                      <span className="text-slate-400">Hero</span>
+                    </div>
+                    <div className="flex items-center gap-2 pl-6">
+                      <span className="opacity-20">└</span>
+                      <span className="text-emerald-400/70 text-[10px]">button.btn-primary</span>
+                    </div>
+                  </div>
                 </div>
               </div>
             ) : null}
